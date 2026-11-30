@@ -1,7 +1,15 @@
 # Versioning and changes
 
-Every created release increments by exactly `0.0.1`. The patch component ranges from 0 to 99: `0.0.98` -> `0.0.99` -> `0.1.0`. Never create `0.0.100`. The initial unversioned source was assigned `0.0.1`; the current release builds directly on the packaged `0.0.13` baseline and is `0.0.14`. `VERSION` is the single runtime version source and is exposed by `--version`. This file is the project’s canonical change log.
+Every created release increments by exactly `0.0.1`. The patch component ranges from 0 to 99: `0.0.98` -> `0.0.99` -> `0.1.0`. Never create `0.0.100`. The initial unversioned source was assigned `0.0.1`; the current release builds directly on the cleaned `0.0.14` baseline and is `0.0.15`. `VERSION` is the single runtime version source and is exposed by `--version`. This file is the project’s canonical change log.
 
+
+## 0.0.15 — 2026-11-30
+
+- Published the first GitHub release from the cleaned main-branch history, with a matching `v0.0.15` tag and public GitHub author identity.
+- Rebuilt the existing Linux x86-64 `dist/SnapBeforeWatchTower` executable using the unchanged build wrapper and PyInstaller spec, PyInstaller 6.22.3, Paho 2.1.0, and Python 3.14.4. The bundled ELF files reference GLIBC symbols up to 2.38; use a compatible glibc 2.38+ system.
+- Added release download/use guidance, updated the code map and verification notes, and regenerated the manifest to cover the checked-in executable and generated dist README as well as source files.
+- Release assets include the standalone executable, the complete project ZIP with the executable, build information, and SHA-256 checksums. The package excludes Git history, private backups, build caches, and temporary verification data.
+- Incremented VERSION exactly once from 0.0.14 to 0.0.15. Runtime MQTT/HA behavior, command parsing, safety guards, service configuration, helper scripts, configuration examples, dependency pins, and historical versions are unchanged.
 
 ## 0.0.14 — 2026-10-02
 

@@ -2,6 +2,12 @@
 
 This map explains the current project, including why each operation exists and its limitations. The listener supports complete payload names and shell commands, including spaces, an optional online announcement, and optional Home Assistant device/button discovery. The unit uses `/root/Source/mqtt-listener-and-code-executer` for its working directory, listener, and config. Runtime shell behavior and dependency pins are preserved. The release also includes a build-only Bash wrapper, dedicated ignored build workspace, and a one-file PyInstaller recipe containing the version resource. The wrapper enforces that `dist/` contains exactly the final executable and its generated `README.md`.
 
+## Release assets and version 0.0.15
+
+The existing `VERSION` resource now reads `0.0.15`; source and frozen `--version` use that same resource. The release contains the full project ZIP and a separately downloadable Linux x86-64 executable. `chmod +x` restores executable permission after download/extraction. `--help` and `--version` are informational exits; listening still requires `-c`/`--config`, external command helpers, and appropriate operating-system permissions. `sha256sum -c SHA256SUMS` verifies package contents or release assets against the corresponding checksum file.
+
+The current executable is built by the existing wrapper/spec and requires a glibc 2.38+ Linux environment. `manifest.sha256` now covers the current tracked binary and `dist/README.md` as well as source files; its own bytes are excluded to avoid a self-referential digest. No function, command-dispatch rule, CLI parser, service directive, helper behavior, or configuration option was added or changed for this release. Existing function and command explanations below still apply.
+
 ## `mqtt-listener.py`
 
 ### Imports and entry point

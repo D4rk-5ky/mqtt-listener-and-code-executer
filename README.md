@@ -39,6 +39,23 @@ The MQTT payload selects a configured command; it is not appended to that comman
 
 This project targets Linux with Python 3 and `paho-mqtt`. Helpers require Bash and Linux shutdown/reboot utilities; the service requires systemd. See [the code map](commented_code_map.md) for every function, shell command, and service directive, and [verification notes](VERIFICATION.md) for testing limits.
 
+## Download the Linux executable
+
+Download the full `mqtt-listener-0.0.15-linux-x86_64.zip` project package or standalone `SnapBeforeWatchTower` executable from [release v0.0.15](https://github.com/D4rk-5ky/mqtt-listener-and-code-executer/releases/tag/v0.0.15). This build is for Linux x86-64 with glibc 2.38 or newer; other platforms should build from source using the instructions below.
+
+The ZIP includes source, configuration examples, service and helper scripts, and `dist/SnapBeforeWatchTower`. It contains no configured private credentials. Extract it and run these safe informational checks from the extracted project directory:
+
+```bash
+chmod +x dist/SnapBeforeWatchTower
+./dist/SnapBeforeWatchTower --version
+./dist/SnapBeforeWatchTower --help
+sha256sum -c SHA256SUMS
+```
+
+`chmod +x` restores executable permission if your extractor removed it. `--version` and `--help` exit without connecting to MQTT or running commands. `sha256sum -c` verifies the package files against its checksum list. The separately published `SHA256SUMS` asset verifies the downloaded release assets. Checksums detect changes; they are not a publisher signature.
+
+For a standalone download, preserve the filename `SnapBeforeWatchTower` and make it executable. It still needs an external configuration and any helper scripts referenced by that configuration. Follow the account, configuration, and service instructions below before listening; the supplied power-command examples can reboot or shut down the host.
+
 ## Install and choose an account
 
 Extract the complete project into a directory accessible to the account that will run it. These examples use `/root/Source/mqtt-listener-and-code-executer`; adjust it consistently in your config and service.

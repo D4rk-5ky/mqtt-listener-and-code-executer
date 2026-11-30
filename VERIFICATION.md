@@ -1,61 +1,32 @@
-# Release verification — 0.0.14
+# Release verification — 0.0.15
 
 ## Scope and preservation
 
-The baseline for this release is the supplied packaged version 0.0.13 ZIP. The complete 52-test offline suite passed before the 0.0.14 edits.
+Release 0.0.15 builds on the cleaned 0.0.14 main-branch history. It increments the version once and publishes a matching Linux executable, complete project ZIP, build information, and SHA-256 checksums. No historical version or commit is replaced by this release.
 
-Version 0.0.14 changes only the PyInstaller deployable name/build-output contract plus version/release documentation. Runtime listener source (`mqtt-listener.py`), MQTT command handling, Home Assistant discovery, service behavior, configuration example, pinned runtime requirements, power helpers, and tests remain unchanged. The PyInstaller spec changes only its output executable name to `SnapBeforeWatchTower`.
+Listener runtime source, configuration format/examples, MQTT/HA behavior, command dispatch, status-topic guards, service settings, shell helpers, tests, dependency pins, build wrapper, and PyInstaller spec are unchanged. The source and frozen executable read the same VERSION resource. README retains both original disclaimer texts.
 
-The final build contract is intentionally strict:
+The existing build contract is preserved: dist/ contains exactly SnapBeforeWatchTower and README.md. Build-only work remains in .pyinstaller-build/. The tracked executable is rebuilt for this version; manifest.sha256 now covers both dist files as well as the source files, excluding only the manifest itself.
 
-```text
-dist/
-├── SnapBeforeWatchTower
-└── README.md
-```
+## Build and target
 
-`dist/` is recreated empty before each build. PyInstaller creates the standalone `SnapBeforeWatchTower` executable there, then `build-pyinstaller.sh` creates the deployable `README.md`. The wrapper accepts the build only when those are the only two top-level entries. Any third file or directory causes a nonzero failure.
-
-Generated build state does not live in `dist/`. The reusable builder environment is `.pyinstaller-build/venv/` and PyInstaller work files are `.pyinstaller-build/work/`. `.pyinstaller-build/` and `dist/` are gitignored. Legacy `.build-venv/` and `build/` paths remain gitignored only to prevent stale older-release output from being committed accidentally.
-
-The generated `dist/README.md` explains:
-
-- `dist/` is where the PyInstaller build puts the standalone executable.
-- The expected output is `dist/SnapBeforeWatchTower`.
-- You create it by running `./build-pyinstaller.sh`.
-- Generated binaries should not be confused with the source files.
-
-The PyInstaller deployable is intentionally named `SnapBeforeWatchTower` to match the requested build-output contract. The source entry point remains `mqtt-listener.py`.
+- Built with the unchanged build-pyinstaller.sh and mqtt-listener.spec.
+- Python 3.14.4; pinned PyInstaller 6.22.3 and paho-mqtt 2.1.0, installed in the project's isolated build environment.
+- Linux x86-64 ELF executable. The highest GLIBC symbol version referenced across bundled ELF files is 2.38; use a compatible glibc 2.38+ system. Other operating systems and distributions were not tested.
+- The wrapper's real build completed, verified the exact two-file dist layout, and successfully ran the frozen --help and --version checks.
 
 ## Checks performed
 
-- Baseline 0.0.13 before edits: all 52 existing offline unit tests passed.
-- Final staged 0.0.14 project: all 52 offline unit tests pass.
-- Python source/tests and `mqtt-listener.spec` compile with Python's built-in `compile()`.
-- `build-pyinstaller.sh` and all runtime shell helpers pass `bash -n`.
-- Source CLI `--version`/`--help` are checked using the same inert Paho-stub approach as prior releases; no broker is contacted.
-- A controlled PyInstaller-wrapper simulation verifies that a successful build leaves exactly `dist/SnapBeforeWatchTower` and `dist/README.md`, with all work state under `.pyinstaller-build/`.
-- A controlled failure simulation deliberately creates an extra `dist/` entry and confirms the wrapper rejects it.
-- The final source package is scanned to exclude generated `.pyinstaller-build/`, `dist/`, `__pycache__`, `.pyc`, `.pyo`, editor backup/swap files, and temporary verification artifacts.
-- `manifest.sha256` is regenerated after all source edits and verified.
-- The final ZIP is extracted independently, CRC-checked, and the extracted source tests are rerun.
+- All 52 existing offline unit tests passed in the release checkout and again after extracting the full release ZIP. MQTT and configured subprocess launches are mocked by the tests.
+- Five Python/spec files compiled and five Bash scripts passed bash -n.
+- Source CLI --help and --version passed with the installed Paho dependency. Frozen --help and --version passed; the executable reports 0.0.15. Missing configuration exits with argparse status 2 before connecting.
+- All original project paths are accounted for. Only VERSION, README.md, VERSIONING.md, commented_code_map.md, VERIFICATION.md, manifest.sha256, and the tracked executable changed.
+- Release ZIP CRC, exact manifest, executable permissions, embedded SHA256SUMS and original project manifest are checked after extraction. Git data, build caches, temporary files, private backups and local runtime configuration are excluded.
+- The full executable, all 49 CArchive entries, 149 compressed PYZ streams and 155 ZIP members were statically inspected as 356 scan units. No identified personal identity values, user home/build paths, private-key headers, recognized token patterns or credential-bearing URLs were found. Vendor attribution and standard-library examples remain.
+- The release commit and tag use the verified public GitHub identity. Release history descends from the cleaned branch; old PR refs are not part of the release ancestry.
 
-## Real PyInstaller limitation
+## Limits
 
-This environment does not have usable package-network/DNS access and does not already contain the pinned PyInstaller/Paho build dependencies, so a real frozen executable cannot be assembled here. The wrapper's layout/invariant logic is exercised with controlled success/failure simulations instead. A normal build host with package access (or a pre-populated compatible build environment) should run:
+No live MQTT broker or Home Assistant connection, real configured command, systemd installation, shutdown/reboot helper, or Docker operation was performed. The executable was run only for informational/error-exit CLI checks. Static privacy scanning is not exhaustive native disassembly, malware analysis, or proof against arbitrary obfuscation.
 
-```bash
-./build-pyinstaller.sh
-find dist -mindepth 1 -maxdepth 1 -printf '%f\n'
-./dist/SnapBeforeWatchTower --version
-./dist/SnapBeforeWatchTower --help
-```
-
-A successful build must list exactly:
-
-```text
-SnapBeforeWatchTower
-README.md
-```
-
-No live MQTT broker/Home Assistant connection, systemd installation, shutdown/reboot operation, Docker command, broker ACL/credential test, or real frozen executable run was performed in this environment.
+GitHub-managed old PR refs and previously cached commits may still retain pre-cleanup identity data; publishing this clean release does not purge those references. Checksums detect changes and are not a publisher signature. Linux libraries, shell/system utilities, service configuration, external command helpers and permissions still need to be compatible with the target machine.
