@@ -272,21 +272,36 @@ After config changes, use `sudo systemctl restart mqtt-listener.service` (includ
 - Every match starts a new shell process; jobs can overlap without locking, limits, or deduplication. Configured shell text can perform any operation the account is allowed to perform.
 - Invalid UTF-8 can raise from the callback. The application does not comprehensively handle connection/subscription errors.
 - Config reload requires restart. Logs can include payloads and configured command text; avoid embedding secrets and restrict log access.
-- `.gitignore` excludes local `commands*` files while explicitly keeping `commands-example.txt`. Generated PyInstaller state lives under the dedicated `.pyinstaller-build/` directory and is ignored; generated `dist/` output is ignored as well. Legacy `.build-venv/` and `build/` paths remain ignored so stale output from older releases cannot be committed accidentally. Python cache files are also ignored. Review additional local secret/editor rules before committing a deployment.
+- `.gitignore` excludes local `commands*` files while explicitly keeping `commands-example.txt`. Generated PyInstaller state lives under the dedicated `.pyinstaller-build/` directory and is ignored; only the intended `dist/SnapBeforeWatchTower` executable and `dist/README.md` are included in Git; other `dist/` output is ignored. Local `.venv/` and `venv/` environments are also ignored. Legacy `.build-venv/` and `build/` paths remain ignored so stale output from older releases cannot be committed accidentally. Python cache files are also ignored. Review additional local secret/editor rules before committing a deployment.
 
 ## Build a standalone executable with PyInstaller
 
-Build on the target operating system and CPU architecture. For the supplied Linux systemd service and power helpers, build on compatible Linux; a Windows executable cannot run that Linux service. A PyInstaller one-file executable contains the Python interpreter and required Python modules, so the target does not need a separate Python/Paho installation.
+Use Linux with Bash, Python 3 (3.10 or newer), the `venv` module and pip available. Build on a system compatible with the target operating system and CPU architecture. The checked-in executable was built with Python 3.14.4 for Linux x86-64; it requires compatible glibc 2.38 or newer. A PyInstaller executable bundles Python and its Python modules, but it does not bundle all operating-system dependencies. The supplied systemd service and power helpers target Linux.
 
-The preferred Linux build path is the included script:
+[`dependencies.txt`](dependencies.txt) is the single build installation entry point: it includes `requirements.txt` for `paho-mqtt==2.1.0` and pins `pyinstaller==6.22.3`. pip installs PyInstaller's required transitive dependencies automatically. `requirements.txt` remains available for source-only runtime installations; `requirements-build.txt` forwards to `dependencies.txt` for existing callers.
+
+From the project directory, create and activate an isolated Python 3 venv, install dependencies, and build:
+
+```bash
+python3 -m venv .pyinstaller-build/venv
+source .pyinstaller-build/venv/bin/activate
+PIP_CACHE_DIR="$PWD/.pyinstaller-build/pip-cache" python -m pip install -r dependencies.txt
+./build-pyinstaller.sh
+python -B -m unittest discover -s tests -v
+deactivate
+./dist/SnapBeforeWatchTower --version
+./dist/SnapBeforeWatchTower --help
+```
+
+`python3 -m venv` creates the build environment. `source` activates it in the current Bash session so `python -m pip` installs into that environment. `-r dependencies.txt` reads the build dependency list; use this instead of installing packages into system Python. `PIP_CACHE_DIR` keeps downloaded packages inside the ignored build tree. The wrapper reuses the same venv, checks/installs its dependencies, runs PyInstaller, and tests the resulting executable. `deactivate` restores the previous shell environment. The offline unit tests mock MQTT and process launches. The executable's help/version checks do not read a config, connect to MQTT or execute commands.
+
+For subsequent builds, or to let the wrapper create the venv automatically, simply run:
 
 ```bash
 ./build-pyinstaller.sh
 ```
 
-The script can be launched from any working directory. It resolves the project directory, creates/reuses `.pyinstaller-build/venv`, installs the pinned runtime and build requirements from `requirements-build.txt`, removes previous `.pyinstaller-build/work/` and `dist/` output, recreates an empty `dist/`, runs PyInstaller with explicit project-local work/output paths, creates `dist/README.md`, verifies the final two-file layout, and performs bundled `--version` and `--help` checks. Set `PYTHON_BIN` only when you intentionally want a different Python command, for example `PYTHON_BIN=python3.13 ./build-pyinstaller.sh`.
-
-The build script enforces this final layout:
+The wrapper can be launched from any directory. It resolves the project directory, creates/reuses `.pyinstaller-build/venv/`, installs `dependencies.txt`, removes previous `.pyinstaller-build/work/` and `dist/` output, and creates `dist/README.md` after PyInstaller finishes. It accepts a build only when these are the two output files and the executable passes `--version` and `--help`:
 
 ```text
 dist/
@@ -294,43 +309,34 @@ dist/
 └── README.md
 ```
 
-`dist/` must contain **exactly two files**: the `SnapBeforeWatchTower` executable and `README.md`. The wrapper creates the README after PyInstaller finishes and fails if any other file or directory appears there. PyInstaller work files remain outside `dist/` under `.pyinstaller-build/work/`, and the isolated builder environment remains under `.pyinstaller-build/venv/`. Both `.pyinstaller-build/` and `dist/` are gitignored.
-
-Run the built executable with:
+The wrapper invokes the existing spec with:
 
 ```bash
-./dist/SnapBeforeWatchTower --help
-./dist/SnapBeforeWatchTower --version
-./dist/SnapBeforeWatchTower --config /root/Source/mqtt-listener-and-code-executer/commands.txt
-```
-
-For a manual Linux build, the wrapper's essential build steps are:
-
-```bash
-mkdir -p .pyinstaller-build
-python3 -m venv .pyinstaller-build/venv
-.pyinstaller-build/venv/bin/python -m pip install -r requirements-build.txt
-rm -rf .pyinstaller-build/work dist
-mkdir -p .pyinstaller-build/work dist
 .pyinstaller-build/venv/bin/python -m PyInstaller --clean --noconfirm \
   --distpath "$PWD/dist" --workpath "$PWD/.pyinstaller-build/work" mqtt-listener.spec
 ```
 
-The wrapper adds checks around those commands, writes `dist/README.md`, and accepts the build only when `dist/SnapBeforeWatchTower` is executable and the top level of `dist/` contains exactly those two files and nothing else.
+This command illustrates the compilation step; prefer the wrapper for its cache setup, output README and validation. `--clean` clears PyInstaller cache data; `--noconfirm` permits replacement of previous output; `--distpath` selects final output; `--workpath` selects temporary build files. The unchanged spec collects `paho.mqtt`, bundles `VERSION`, and enables unbuffered service output. Config files, credentials and user-selected external command scripts remain external.
 
-On Windows, create a build environment, install `requirements-build.txt`, and run the same `mqtt-listener.spec` with PyInstaller. The one-file spec produces `dist\SnapBeforeWatchTower.exe`; the supplied Bash wrapper and its exact Linux path/permission checks are Linux/Unix-only.
+Build state stays in `.pyinstaller-build/`: `venv/` contains the isolated Python environment, `work/` contains temporary PyInstaller output, `pip-cache/` contains downloaded packages, and `pyinstaller-cache/` contains PyInstaller cache data. The whole directory is gitignored, as are `.venv/`, `venv/`, legacy `.build-venv/` and `build/`, and Python bytecode. Only `dist/SnapBeforeWatchTower` and `dist/README.md` are included in Git; other `dist/` files are ignored. Do not use `git add -f` on a venv or temporary build directory.
 
-`-m venv` creates the build environment; `-m pip install -r` reads the pinned build dependencies, including the runtime requirements. `-m PyInstaller` runs the builder. `--clean` clears PyInstaller caches before building; `--noconfirm` permits replacement of build output without asking; `--distpath` and `--workpath` keep final output and temporary build work in explicitly separated directories. The spec collects the full `paho.mqtt` package, bundles `VERSION`, enables unbuffered output for service logs, and embeds the analyzed binaries/data into the single executable. It intentionally does not embed credentials, `commands.txt`, or user-selected external command scripts.
+The wrapper reuses an existing build venv. To change Python versions, first remove only the disposable `.pyinstaller-build/venv/` directory, then run `PYTHON_BIN=python3.13 ./build-pyinstaller.sh` (substitute your installed interpreter). If Python reports that `venv` or `ensurepip` is unavailable, install your distribution's venv/pip support for that interpreter and retry. See the [Python venv documentation](https://docs.python.org/3/library/venv.html) and [PyInstaller usage documentation](https://pyinstaller.org/en/stable/usage.html).
 
-A one-file PyInstaller executable extracts its embedded runtime to a temporary directory while it is running; that runtime extraction is managed by PyInstaller and does not add companion files to the project's `dist/` directory. The only non-executable file deliberately placed in `dist/` by the build wrapper is its generated `README.md`. Bash, systemd, shutdown/reboot utilities, permissions, and other programs invoked by your configured commands are operating-system dependencies and are not supplied by PyInstaller.
+On Windows, install `dependencies.txt` in a Windows Python venv and run the same spec with PyInstaller to produce `dist\SnapBeforeWatchTower.exe`. The supplied Bash wrapper and its Linux permission/layout checks are Linux-only; a Windows build was not tested.
 
-To use the Linux executable with the supplied service, keep its other settings and set the adapted `ExecStart` to:
+A one-file executable extracts its bundled runtime to a temporary directory while running; this does not add project `dist/` files. Bash, systemd, shutdown/reboot utilities, permissions and programs invoked by configured commands are operating-system dependencies. Review and adapt the external config before running the listener:
+
+```bash
+./dist/SnapBeforeWatchTower --config /root/Source/mqtt-listener-and-code-executer/commands.txt
+```
+
+To use the executable with the supplied service, keep its other settings and adapt `ExecStart`:
 
 ```ini
 ExecStart=/root/Source/mqtt-listener-and-code-executer/dist/SnapBeforeWatchTower -c /root/Source/mqtt-listener-and-code-executer/commands.txt
 ```
 
-The packaged service still launches the Python source by default; change `ExecStart` only when intentionally deploying the PyInstaller executable. Do not add Python's `-u` flag to the executable; the spec already enables unbuffered output.
+The packaged service still launches Python source by default. Change `ExecStart` only when deploying the executable; do not add Python's `-u` flag because the spec already enables unbuffered output.
 
 ## Offline checks
 

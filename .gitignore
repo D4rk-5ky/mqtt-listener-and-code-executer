@@ -3,7 +3,13 @@ commands*
 
 # Generated PyInstaller/Python build state
 .pyinstaller-build/
-dist/
+.venv/
+venv/
+
+# Publish only the intended executable and its README, never other dist output.
+/dist/*
+!/dist/SnapBeforeWatchTower
+!/dist/README.md
 
 # Legacy build paths from older releases; keep ignored if they still exist locally.
 .build-venv/

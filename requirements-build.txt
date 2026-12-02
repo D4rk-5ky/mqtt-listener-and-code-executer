@@ -1,2 +1,2 @@
--r requirements.txt
-pyinstaller==6.22.3
+# Compatibility entry point; dependencies.txt is the build dependency list.
+-r dependencies.txt

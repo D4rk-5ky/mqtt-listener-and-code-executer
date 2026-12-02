@@ -10,6 +10,9 @@ BUILD_VENV="$BUILD_ROOT/venv"
 WORK_DIR="$BUILD_ROOT/work"
 DIST_DIR="$PROJECT_DIR/dist"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
+# Keep both package-download and PyInstaller caches in the ignored build tree.
+export PIP_CACHE_DIR="$BUILD_ROOT/pip-cache"
+export PYINSTALLER_CONFIG_DIR="$BUILD_ROOT/pyinstaller-cache"
 
 cd "$PROJECT_DIR"
 
@@ -26,7 +29,7 @@ if [ ! -x "$BUILD_VENV/bin/python" ]; then
 fi
 
 printf 'Installing pinned runtime/build dependencies...\n'
-"$BUILD_VENV/bin/python" -m pip install -r requirements-build.txt
+"$BUILD_VENV/bin/python" -m pip install -r dependencies.txt
 
 printf 'Removing previous PyInstaller work/output...\n'
 rm -rf -- "$WORK_DIR" "$DIST_DIR"

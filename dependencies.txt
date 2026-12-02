@@ -1,0 +1,4 @@
+# All Python dependencies needed to run and build the executable.
+# pip also installs the transitive dependencies required by PyInstaller.
+-r requirements.txt
+pyinstaller==6.22.3

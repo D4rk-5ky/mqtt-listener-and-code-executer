@@ -3,6 +3,14 @@
 Every created release increments by exactly `0.0.1`. The patch component ranges from 0 to 99: `0.0.98` -> `0.0.99` -> `0.1.0`. Never create `0.0.100`. The initial unversioned source was assigned `0.0.1`; the current release builds directly on the packaged `0.0.13` baseline and is `0.0.14`. `VERSION` is the single runtime version source and is exposed by `--version`. This file is the project’s canonical change log.
 
 
+## Unreleased — Next build update — 2026-12-02
+
+- Added `dependencies.txt` as the build installation entry point, including the existing pinned Paho runtime requirement and PyInstaller 6.22.3. `requirements-build.txt` forwards to it for compatibility.
+- Documented explicit Python 3 venv creation, activation, dependency installation, building, tests, deactivation and executable checks. The existing wrapper reuses this venv and now reads `dependencies.txt`.
+- Kept pip and PyInstaller caches under ignored `.pyinstaller-build/`, explicitly ignored `.venv/` and `venv/`, and allowed only the intended executable and README under `dist/` in Git.
+- Rebuilt the Next branch's Linux x86-64 `dist/SnapBeforeWatchTower` executable and refreshed verification notes, code map and checksums. Runtime source, config, helpers, service and spec are unchanged.
+- This branch update does not create a release/tag: its existing application VERSION remains 0.0.14. The separately published main-branch release 0.0.15 is unchanged.
+
 ## 0.0.14 — 2026-10-02
 
 - Corrected the PyInstaller deployable name to `SnapBeforeWatchTower` so the build output matches the explicitly requested `dist/README.md` wording.

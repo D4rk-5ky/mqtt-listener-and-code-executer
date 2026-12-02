@@ -144,9 +144,10 @@ The README explains every installation/publisher command and its flags: `cd`, Py
 - `tests/test_home_assistant.py`: discovery, identity, config validation, metadata isolation, button dispatch, and Last Will wiring tests.
 - `uploaded-release-manifest.json`: exact provenance for the uploaded 0.0.8 baseline used to create 0.0.9. It records all 20 supplied files, relative paths, sizes, SHA-256 hashes, raw ZIP Unix-mode fields, the source ZIP hash, and the two names referenced by the uploaded checksum manifest but absent from that ZIP. It is descriptive input evidence, not a replacement for the current `manifest.sha256`. A zero mode means the input ZIP entry supplied no Unix permission bits.
 - `requirements.txt`: pins Paho 2.1.0, which supports the existing legacy four-argument connection callback. Paho may issue a deprecation warning for that callback API; it is deliberately preserved for this focused change.
-- `requirements-build.txt`: includes runtime requirements with `-r requirements.txt` and pins PyInstaller 6.22.3. It is used only in the build environment.
+- `dependencies.txt`: includes `requirements.txt` and pins PyInstaller 6.22.3 for building; pip resolves and installs the required transitive packages. Runtime-only installs still use `requirements.txt`.
+- `requirements-build.txt`: forwards to `dependencies.txt` to preserve the existing build installation command.
 - `mqtt-listener.spec`: one-file PyInstaller build definition, explained below.
-- `build-pyinstaller.sh`: Linux/Unix build wrapper. It resolves its own project root, keeps the build venv at `.pyinstaller-build/venv/` and PyInstaller work files at `.pyinstaller-build/work/`, installs `requirements-build.txt`, recreates `dist/` empty, runs the spec, creates `dist/README.md`, verifies that exactly the executable plus README are present, then executes bundled `--version` and `--help` smoke checks. `PYTHON_BIN` can select the interpreter used only when the build venv must first be created.
+- `build-pyinstaller.sh`: Linux/Unix build wrapper. It resolves its own project root, keeps the build venv at `.pyinstaller-build/venv/` and PyInstaller work files at `.pyinstaller-build/work/`, installs `dependencies.txt`, recreates `dist/` empty, runs the spec, creates `dist/README.md`, verifies that exactly the executable plus README are present, then executes bundled `--version` and `--help` smoke checks. `PYTHON_BIN` can select the interpreter used only when the build venv must first be created.
 
 ## Test functions and commands
 
@@ -245,8 +246,9 @@ These tests reuse `test_listener` loaders and main-block helpers. All process la
 - `#!/bin/bash` selects Bash; `set -euo pipefail` stops on command failures, unset variables, and failed pipeline components.
 - `PROJECT_DIR=...BASH_SOURCE[0]...` resolves the directory containing the build script and `cd`s there so the build works even when invoked from another working directory.
 - `PYTHON_BIN=${PYTHON_BIN:-python3}` defaults creation of the build venv to `python3` while allowing an explicit interpreter override. `command -v` rejects a missing interpreter before changing build state.
+- `PIP_CACHE_DIR` and `PYINSTALLER_CONFIG_DIR` are exported to `.pyinstaller-build/pip-cache/` and `.pyinstaller-build/pyinstaller-cache/`; child pip/PyInstaller processes keep their caches in the ignored build tree.
 - If `.pyinstaller-build/venv/bin/python` does not exist, `$PYTHON_BIN -m venv .pyinstaller-build/venv` creates the isolated build environment. Existing valid build environments are reused.
-- `.pyinstaller-build/venv/bin/python -m pip install -r requirements-build.txt` installs the pinned runtime/build modules into that environment. The requirements file already includes `requirements.txt`, avoiding a duplicate dependency list.
+- `.pyinstaller-build/venv/bin/python -m pip install -r dependencies.txt` installs the pinned runtime/build modules into that environment. `dependencies.txt` includes `requirements.txt`, avoiding duplicate runtime pins. `requirements-build.txt` remains a compatibility entry point.
 - `rm -rf -- "$WORK_DIR" "$DIST_DIR"` removes only `.pyinstaller-build/work/` and generated `dist/` before rebuilding. It does not delete the reusable build venv, runtime config, source, or external command scripts. The wrapper recreates both work and output directories in known states.
 - A `find ... -print -quit` guard verifies that `dist/` is empty before PyInstaller starts. The build refuses to continue if that invariant is unexpectedly violated.
 - `.pyinstaller-build/venv/bin/python -m PyInstaller --clean --noconfirm --distpath "$DIST_DIR" --workpath "$WORK_DIR" mqtt-listener.spec` runs the shared one-file spec, explicitly separates final output from ignored temporary build state, clears PyInstaller cache data for this build, and replaces output non-interactively.
@@ -270,3 +272,9 @@ The README documents the wrapper, manual equivalent, two-file `dist/` layout, de
 ## HA discovery cleanup command
 
 `mosquitto_pub -h localhost -p 1883 -t <old-config-topic> -r -n` publishes an empty retained discovery definition. `-h` selects the broker, `-p` the port, `-t` the exact obsolete config topic, `-r` retention, and `-n` an empty payload. This removes an obsolete discovered entity and clears its retained definition. It is a manual maintenance command; the listener does not run it. README explains names, hash IDs, device settings, and the Home Assistant setup steps.
+
+## Next build environment and publication
+
+`python3 -m venv .pyinstaller-build/venv` creates the same isolated environment used by the wrapper. `source .pyinstaller-build/venv/bin/activate` selects it for shell `python` commands; `python -m pip install -r dependencies.txt` installs runtime and build dependencies there. The documented `PIP_CACHE_DIR` assignment keeps package downloads in the ignored build tree. `deactivate` restores the previous shell PATH. Use the wrapper to compile and validate the final two-file `dist/` layout.
+
+`.gitignore` excludes the entire build tree, common local venv names, legacy build paths and bytecode. `/dist/*` ignores additional output while explicit exceptions allow `SnapBeforeWatchTower` and `README.md`. `manifest.sha256` covers every tracked project file except itself, including `dependencies.txt` and the executable. The Next update keeps VERSION 0.0.14 because no new release/tag is created.
